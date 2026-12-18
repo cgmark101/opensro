@@ -13,6 +13,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 const { fitUiGroup } = await import( "../../src/engine/foundation/ui/layout.ts" );
 const { compactHudLayout, compactWindowDrag } = await import( "../../src/engine/runtime/ui/hud/compact-hud.ts" );
+const {
+	TOUCH_MENU_ENTRIES,
+	TOUCH_MENU_ID,
+	TOUCH_MENU_ROW_HEIGHT,
+	createTouchMenuSheet,
+	touchMenuBarLayout,
+	touchMenuSheetLayout
+} = await import( "../../src/engine/runtime/ui/hud/touch-menu-sheet.ts" );
 const { textRunQuad, expandTextRuns } = await import( "../../src/engine/foundation/rendering/text-run.ts" );
 const { resolveTextOverlaps } = await import( "../../src/engine/foundation/rendering/ui-glyphs.ts" );
 
@@ -412,4 +420,55 @@ test("fitUiGroup disables drag on an empty group, and leaveWhenFits spares only 
 		leaveWhenFits: true
 	} );
 	assert.equal( overControls[0].draggable, false, "an oversized group is fitted and loses its drag" );
+});
+
+test("the touch menu sheet fits landscape phones with finger-sized rows clear of the quickslots", () => {
+	for ( const [width, height] of [ [ 854, 393 ], [ 667, 375 ] ] ) {
+		const compact = compactHudLayout( width, height, true );
+		assert.ok( compact, `${width}x${height}: compact layout` );
+		const { sheet, rows } = touchMenuSheetLayout( width, height, compact.top );
+		assert.ok( sheet[0] >= 0 && sheet[1] >= 0, `${width}x${height}: sheet inside the screen` );
+		assert.ok( sheet[0] + sheet[2] <= width, `${width}x${height}: sheet right edge on screen` );
+		assert.ok( sheet[1] + sheet[3] <= height, `${width}x${height}: sheet bottom edge on screen` );
+		assert.equal( sheet[0] + sheet[2], width - 8, `${width}x${height}: sheet anchored to the right edge` );
+		assert.deepEqual(
+			rows.map( row => row.id ),
+			TOUCH_MENU_ENTRIES.map( ( [id] ) => id ),
+			`${width}x${height}: every old tool id is a sheet row`
+		);
+		for ( const row of rows ) {
+			assert.ok( row.rect[3] >= TOUCH_MENU_ROW_HEIGHT, `${width}x${height}: ${row.id} row at least 56 tall` );
+			assert.ok(
+				row.rect[0] >= sheet[0] && row.rect[1] >= sheet[1] &&
+					row.rect[0] + row.rect[2] <= sheet[0] + sheet[2] &&
+					row.rect[1] + row.rect[3] <= sheet[1] + sheet[3],
+				`${width}x${height}: ${row.id} row inside the sheet`
+			);
+			for ( const slot of compact.slots ) {
+				const overlaps = row.rect[0] < slot[0] + slot[2] && slot[0] < row.rect[0] + row.rect[2] &&
+					row.rect[1] < slot[1] + slot[3] && slot[1] < row.rect[1] + row.rect[3];
+				assert.ok( !overlaps, `${width}x${height}: ${row.id} row clear of the quickslots` );
+			}
+		}
+		const bar = touchMenuBarLayout( width, height );
+		for ( const rect of [ bar.menu, bar.prev, bar.next ] ) {
+			assert.ok( rect[0] >= 0 && rect[0] + rect[2] <= width, `${width}x${height}: bottom row on screen` );
+			assert.equal( rect[1] + rect[3], height - 4, `${width}x${height}: bottom row at the bottom edge` );
+		}
+		assert.ok( bar.menu[2] > bar.prev[2] * 2, `${width}x${height}: Menu is the wide button` );
+		assert.ok( bar.menu[0] + bar.menu[2] <= bar.prev[0], `${width}x${height}: Menu clear of the page arrows` );
+	}
+});
+
+test("the touch menu toggles on its own id and a sheet row falls through to its reused id", () => {
+	const sheet = createTouchMenuSheet( { rect() {}, button() {} } );
+	assert.equal( sheet.isOpen(), false );
+	assert.equal( sheet.activate( "compact-chat" ), 0, "a row id is not consumed while shut" );
+	assert.equal( sheet.activate( TOUCH_MENU_ID ), 1, "the Menu button consumes its activation" );
+	assert.equal( sheet.isOpen(), true );
+	assert.equal( sheet.activate( "compact-chat" ), 0, "a sheet row falls through to the compact overlay handler" );
+	assert.equal( sheet.isOpen(), false, "selecting a row closes the sheet" );
+	assert.equal( sheet.activate( TOUCH_MENU_ID ), 1 );
+	assert.equal( sheet.activate( TOUCH_MENU_ID ), 1, "the Menu button also closes the sheet" );
+	assert.equal( sheet.isOpen(), false );
 });

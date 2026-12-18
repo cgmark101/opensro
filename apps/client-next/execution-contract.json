@@ -3920,7 +3920,6 @@
 			"functions": [
 				"rect",
 				"image",
-				"button",
 				"authoredImage",
 				"itemEffects",
 				"itemCount"

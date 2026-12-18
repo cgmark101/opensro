@@ -32,6 +32,7 @@ import { ACTIVATION_NONE, ACTIVATION_DIRTY } from "./hud-view";
 import type { HudActivation } from "./hud-view";
 import type { createHudDraw } from "./hud-draw";
 import { child, controlRect } from "./under-menu-bar-v1696";
+import { createTouchMenuSheet } from "./touch-menu-sheet";
 import {
 	resLayoutImagePath,
 	resLayoutUvRect,
@@ -51,8 +52,6 @@ const PAGE_BINDING_KIND = 0x4e;
 const ACTION_ID_MASK = 0xffffff;
 // Port-only tint for unavailable pet skill icons.
 const UNAVAILABLE_PET_ALPHA = 0.35;
-// Compact tool-caption vertical inset.
-const COMPACT_TOOL_TEXT_Y = 8;
 // The native underbar has shortcut cells 0 through 10.
 const LAST_HOTBAR_CELL = 10;
 // The native shortcut key labels wrap after 10.
@@ -127,8 +126,10 @@ createHotbarHud
 */
 export function createHotbarHud( deps: HotbarHudDeps ) {
 	const timerPaths = quickslotTimerPaths();
-	const { rect, image, button, authoredImage, itemEffects, itemCount } = deps.draw;
+	const { rect, image, authoredImage, itemEffects, itemCount } = deps.draw;
 	let hotbarPage = 0;
+	// The compact bottom row and its tool sheet (touch-menu-sheet.ts).
+	const touchMenu = createTouchMenuSheet( deps.draw );
 	// The layout the cached later cells were resolved from; a republished
 	// layout is a new object, so identity alone invalidates the cache.
 	let laterCellLayout: ResLayout | null = null, laterCellCache: LaterCell[] = [];
@@ -302,37 +303,8 @@ export function createHotbarHud( deps: HotbarHudDeps ) {
 		const { hudData, game, compact, barX, barY, quickslotTime } = view;
 		const training = view.training!;
 		const { iconPath, resources } = deps;
-		const { controls, blocks, quads, paths, full, white } = frame;
-		if ( compact ) {
-			const tools = [
-				[ "hud-menu", "Menu" ],
-				[ "toggle-window:System", "Opts" ],
-				[ "toggle-window:Guild", "Guild" ],
-				[ "item-mall", "Mall" ],
-				[ "compact-chat", "Chat" ],
-				[ "compact-status", "Log" ],
-				[ "compact-extra", "Extra" ],
-				[ "compact-map", "Map" ],
-				[ "compact-pets", "Pets" ],
-				[ "hotbar-prev", "<" ],
-				[ "hotbar-next", ">" ]
-			];
-			tools.forEach( ( [id, caption], index ) => {
-				const r = compact.tools[index]!;
-				button(
-					frame,
-					id!,
-					caption!,
-					r[0],
-					r[1] + COMPACT_TOOL_TEXT_Y,
-					r[RECT_WIDTH],
-					false,
-					id === "compact-" + compact.overlay
-				);
-				controls[controls.length - 1] = { ...controls[controls.length - 1]!, rect: r };
-				blocks.push( r );
-			} );
-		}
+		const { blocks, quads, paths, full, white } = frame;
+		touchMenu.draw( frame, compact );
 		// Port-only, not native (v1.696 interface, #5118): the later layout supplies cell geometry.
 		if ( view.underMenuBar ) drawLaterCells( frame, view );
 		else {for ( let n = 0; n <= LAST_HOTBAR_CELL; n++ ) {
@@ -490,6 +462,10 @@ export function createHotbarHud( deps: HotbarHudDeps ) {
 	================
 	*/
 	function activate( id: string ): HudActivation {
+		// The touch menu consumes its own button and closes on a sheet row
+		// without consuming the row's reused id (touch-menu-sheet.ts).
+		const menu = touchMenu.activate( id );
+		if ( menu !== ACTIVATION_NONE ) return menu;
 		if ( id === "hotbar-prev" ) hotbarPage = (hotbarPage + HOTBAR_PREVIOUS_OFFSET) % HOTBAR_PAGE_COUNT;
 		else if ( id === "hotbar-next" ) hotbarPage = (hotbarPage + 1) % HOTBAR_PAGE_COUNT;
 		else return ACTIVATION_NONE;
