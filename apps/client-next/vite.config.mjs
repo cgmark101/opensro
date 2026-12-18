@@ -55,7 +55,7 @@ export default defineConfig( ( { mode } ) => {
 		clientStamp().revision
 	);
 	return {
-		publicDir: false,
+		publicDir: "public",
 		define: {
 			...clientBuildDefinitions(),
 			"import.meta.env.VITE_LOCAL_REPLAY": JSON.stringify(
@@ -73,6 +73,7 @@ export default defineConfig( ( { mode } ) => {
 		build: bench ?
 			{
 				outDir: "temp/artifacts/dist-bench",
+				assetsDir: "app-assets",
 				// The release build's source maps, so a profile of the bench bundle
 				// names client source (tools/perf/analyze/profile.mjs --maps).
 				sourcemap: true,
@@ -99,6 +100,7 @@ export default defineConfig( ( { mode } ) => {
 			} :
 			{
 				outDir: "temp/artifacts/dist",
+				assetsDir: "app-assets",
 				// The client is AGPL source: a built copy carries the notice and its
 				// readable source wherever it is hosted (NOTICE.md).
 				sourcemap: true,

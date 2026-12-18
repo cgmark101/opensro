@@ -1,0 +1,31 @@
+{
+  "name": "OpenSRO",
+  "short_name": "OpenSRO",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "landscape",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "description": "Silkroad Online in your browser, installable on mobile. Powered by OpenSRO.",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/images/Media_extracted/interface/outer/logo-big.png",
+      "sizes": "870x320",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
