@@ -35,4 +35,132 @@ document.getElementById("pwa-import-files").addEventListener("change",async func
   var items=files.map(function(f){return{digest:f.name,size:f.size,file:f};});
   await run(items,function(it){return it.file.arrayBuffer();});
 });
-})();</script><script type="module" src="/src/bootstrap.ts"></script></body></html>
+})();</script><!--
+  Prototipo de fork Vía 3 (port-only/custom, no nativo): menú táctil DOM.
+  Solo existe en punteros gruesos; no cambia el HUD del juego. Cada botón
+  busca el control real .gpu-ui-control[data-ui-id] que el cliente ya creó
+  y le despacha el mismo click delegado que activaría un toque directo.
+-->
+<style>
+#pwa-touch{display:none}
+@media (hover:none) and (pointer:coarse){
+  #pwa-touch{display:block;position:fixed;inset:0;z-index:40;pointer-events:none;
+    font:16px system-ui;color:#f3d98b}
+  #pwa-touch-open{pointer-events:auto;position:absolute;
+    right:calc(12px + env(safe-area-inset-right));
+    bottom:calc(96px + env(safe-area-inset-bottom));
+    min-width:76px;min-height:64px;padding:10px 14px;border-radius:16px;
+    border:1px solid rgba(215,178,92,.75);background:rgba(16,24,32,.82);
+    color:#f3d98b;font:600 17px system-ui;touch-action:manipulation}
+  #pwa-touch-backdrop{pointer-events:auto;position:absolute;inset:0;
+    background:rgba(0,0,0,.45)}
+  #pwa-touch-sheet{pointer-events:auto;position:absolute;top:0;right:0;bottom:0;
+    width:min(300px,82vw);overflow-y:auto;overscroll-behavior:contain;
+    padding:calc(12px + env(safe-area-inset-top)) 12px
+      calc(12px + env(safe-area-inset-bottom));
+    box-sizing:border-box;background:rgba(13,20,28,.96);
+    border-left:1px solid rgba(215,178,92,.55)}
+  #pwa-touch-sheet h2{margin:4px 4px 12px;font-size:20px;color:#f3d98b}
+  .pwa-touch-item{display:flex;align-items:center;gap:14px;width:100%;
+    min-height:60px;margin:0 0 8px;padding:10px 14px;box-sizing:border-box;
+    border-radius:12px;border:1px solid rgba(215,178,92,.4);
+    background:rgba(255,255,255,.06);color:#eef4f6;
+    font:600 17px system-ui;text-align:left;touch-action:manipulation}
+  .pwa-touch-item:active{background:rgba(215,178,92,.28)}
+  .pwa-touch-item .pwa-touch-icon{font-size:24px;line-height:1;width:30px;
+    text-align:center;flex:none}
+  #pwa-touch-close{min-height:64px;justify-content:center;
+    border-color:rgba(215,178,92,.8);color:#f3d98b}
+  #pwa-touch-notice{pointer-events:none;position:absolute;left:50%;
+    bottom:calc(176px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    max-width:min(420px,88vw);padding:12px 16px;border-radius:12px;
+    background:rgba(13,20,28,.95);border:1px solid rgba(215,178,92,.7);
+    color:#eef4f6;font-size:16px;text-align:center}
+}
+</style>
+<div id="pwa-touch">
+  <button id="pwa-touch-open" type="button" aria-haspopup="dialog"
+    aria-expanded="false" aria-controls="pwa-touch-sheet">☰ Menú</button>
+  <div id="pwa-touch-backdrop" hidden></div>
+  <nav id="pwa-touch-sheet" role="dialog" aria-label="Menú táctil" hidden>
+    <h2>Menú</h2>
+    <div id="pwa-touch-items"></div>
+    <button id="pwa-touch-close" class="pwa-touch-item" type="button">
+      <span class="pwa-touch-icon" aria-hidden="true">✕</span>Cerrar</button>
+  </nav>
+  <div id="pwa-touch-notice" role="status" aria-live="polite" hidden></div>
+</div>
+<script>
+(function(){
+  "use strict";
+  // [data-ui-id del control real, etiqueta, icono, mantener hoja abierta]
+  var ITEMS=[
+    ["hud-menu","Menú","☰",false],
+    ["toggle-window:System","Opciones","⚙️",false],
+    ["toggle-window:Guild","Gremio","🛡️",false],
+    ["item-mall","Tienda","🛒",false],
+    ["compact-chat","Chat","💬",false],
+    ["compact-status","Registro","📜",false],
+    ["compact-extra","Extra","➕",false],
+    ["compact-map","Mapa","🗺️",false],
+    ["compact-pets","Mascotas","🐾",false],
+    ["hotbar-prev","Página anterior","◀",true],
+    ["hotbar-next","Página siguiente","▶",true]
+  ];
+  var openBtn=document.getElementById("pwa-touch-open"),
+      backdrop=document.getElementById("pwa-touch-backdrop"),
+      sheet=document.getElementById("pwa-touch-sheet"),
+      items=document.getElementById("pwa-touch-items"),
+      notice=document.getElementById("pwa-touch-notice"),
+      noticeTimer=0;
+  function setOpen(open){
+    sheet.hidden=!open;
+    backdrop.hidden=!open;
+    openBtn.setAttribute("aria-expanded",String(open));
+    if(open)document.getElementById("pwa-touch-close").focus({preventScroll:true});
+  }
+  function showNotice(text){
+    notice.textContent=text;
+    notice.hidden=false;
+    clearTimeout(noticeTimer);
+    noticeTimer=setTimeout(function(){notice.hidden=true;},2200);
+  }
+  function activate(id,label,keepOpen){
+    var el=document.querySelector(
+      '.gpu-ui-control[data-ui-id="'+id+'"]');
+    var unavailable=!el||el.disabled||
+      el.getAttribute("aria-disabled")==="true"||
+      getComputedStyle(el).display==="none"||
+      getComputedStyle(el).visibility==="hidden";
+    if(unavailable){
+      showNotice("«"+label+"» no está disponible ahora.");
+      return;
+    }
+    el.dispatchEvent(new MouseEvent("click",
+      {bubbles:true,cancelable:true,detail:1,view:window}));
+    if(!keepOpen)setOpen(false);
+  }
+  ITEMS.forEach(function(item){
+    var btn=document.createElement("button");
+    btn.type="button";
+    btn.className="pwa-touch-item";
+    var icon=document.createElement("span");
+    icon.className="pwa-touch-icon";
+    icon.setAttribute("aria-hidden","true");
+    icon.textContent=item[2];
+    btn.append(icon,document.createTextNode(item[1]));
+    btn.addEventListener("click",function(){
+      activate(item[0],item[1],item[3]);
+    });
+    items.append(btn);
+  });
+  openBtn.addEventListener("click",function(){setOpen(sheet.hidden);});
+  backdrop.addEventListener("click",function(){setOpen(false);});
+  document.getElementById("pwa-touch-close")
+    .addEventListener("click",function(){setOpen(false);});
+  document.addEventListener("keydown",function(ev){
+    if(ev.key==="Escape"&&!sheet.hidden)setOpen(false);
+  });
+})();
+</script>
+<script type="module" src="/src/bootstrap.ts"></script></body></html>
