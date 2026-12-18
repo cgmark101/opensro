@@ -7,8 +7,9 @@ Port-only, not native. The owner approved automatic adaptation when the
 desktop's 800-pixel underbar or 600-pixel canvas no longer fits. Secondary
 panels start collapsed without changing saved desktop preferences.
 
-The compact layout is the touch layout: it exists to give a finger 40-pixel
-targets and one overlay at a time. A fine pointer never gets it - a small
+The compact layout is the touch layout: it exists to give a finger targets
+of at least 48 pixels - 56-pixel quickslots and tool rows, 48-pixel window
+closes - and one overlay at a time. A fine pointer never gets it - a small
 desktop window keeps the native HUD, with the underbar scaled to the window
 by the UI runtime - because swapping the familiar bar for bigger controls
 there only traded information for space.
@@ -27,12 +28,15 @@ export { DESKTOP_HEIGHT, DESKTOP_WIDTH };
 export const UNDERBAR_WIDTH = 800;
 export const UNDERBAR_HEIGHT = 52;
 const SLOT_COUNT = 11;
-const SLOT_PITCH = 44;
+// One row of eleven 56-pixel slots is 616 pixels, inside a landscape phone.
+const SLOT_PITCH = 56;
 const EXP_HEIGHT = 20;
-const TOOL_HEIGHT = 40;
+const TOOL_HEIGHT = 56;
 const TOOL_COUNT = 11;
+// Eleven 64-pixel tools are 704 pixels, still inside that landscape width.
+const TOOL_WIDTH_MAX = 64;
 const MARGIN = 4;
-const CLOSE_TOUCH_SIZE = 40;
+const CLOSE_TOUCH_SIZE = 48;
 
 /*
 ================
@@ -66,7 +70,7 @@ export function compactHudLayout( width: number, height: number, touch: boolean 
 			expHeight
 		] :
 		null;
-	const toolWidth = Math.max( 0, Math.min( 48, Math.floor( (width - MARGIN * 2) / TOOL_COUNT ) ) );
+	const toolWidth = Math.max( 0, Math.min( TOOL_WIDTH_MAX, Math.floor( (width - MARGIN * 2) / TOOL_COUNT ) ) );
 	const tools: UiRect[] = Array.from( { length: TOOL_COUNT }, ( _, index ) => [
 		Math.floor( (width - toolWidth * TOOL_COUNT) / 2 ) + index * toolWidth,
 		height - TOOL_HEIGHT - MARGIN,

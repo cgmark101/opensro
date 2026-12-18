@@ -12,7 +12,9 @@ import "../helpers/native-source-loader.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 const { fitUiGroup } = await import( "../../src/engine/foundation/ui/layout.ts" );
-const { compactHudLayout, compactWindowDrag } = await import( "../../src/engine/runtime/ui/hud/compact-hud.ts" );
+const { compactHudLayout, compactWindowDrag, compactCloseControl } = await import(
+	"../../src/engine/runtime/ui/hud/compact-hud.ts"
+);
 const { textRunQuad, expandTextRuns } = await import( "../../src/engine/foundation/rendering/text-run.ts" );
 const { resolveTextOverlaps } = await import( "../../src/engine/foundation/rendering/ui-glyphs.ts" );
 
@@ -327,6 +329,41 @@ test("the compact HUD is the touch layout: a fine pointer keeps the desktop HUD 
 		null,
 		"a fine pointer in a phone-shaped window keeps the native HUD"
 	);
+});
+
+test("compact touch targets are at least 48 pixels without the bottom band eating a landscape phone", () => {
+	const layout = compactHudLayout( 854, 393, true );
+	assert.ok( layout );
+	assert.equal( layout.slots.length, 11 );
+	assert.equal( layout.tools.length, 11 );
+	for ( const slot of layout.slots ) {
+		assert.ok( slot[2] >= 48 && slot[3] >= 48, `quickslot target ${slot[2]}x${slot[3]} is under 48 pixels` );
+		assert.ok( slot[0] >= 0 && slot[0] + slot[2] <= 854, "quickslot stays on screen" );
+	}
+	assert.ok(
+		layout.slots.every( slot => slot[1] === layout.slots[0][1] ),
+		"eleven enlarged quickslots still fit in one landscape row"
+	);
+	for ( const tool of layout.tools ) {
+		assert.ok( tool[2] >= 48 && tool[3] >= 48, `tool target ${tool[2]}x${tool[3]} is under 48 pixels` );
+		assert.ok( tool[0] >= 0 && tool[0] + tool[2] <= 854, "tool stays on screen" );
+	}
+	assert.ok(
+		layout.bottom <= 393 * 0.4,
+		`bottom band ${layout.bottom} exceeds 40% of the 393-pixel landscape height`
+	);
+	// A native-sized close in the corner grows to a finger target and is
+	// clamped back on screen rather than hanging off the edge.
+	const close = compactCloseControl(
+		{ id: "window-close", kind: "button", label: "Close", rect: [ 838, 4, 12, 12 ] },
+		[ 0, 0, 854, 393 ]
+	);
+	assert.ok(
+		close.rect[2] >= 48 && close.rect[3] >= 48,
+		`close target ${close.rect[2]}x${close.rect[3]} is under 48`
+	);
+	assert.ok( close.rect[0] >= 0 && close.rect[0] + close.rect[2] <= 854, "close stays on screen horizontally" );
+	assert.ok( close.rect[1] >= 0 && close.rect[1] + close.rect[3] <= 393, "close stays on screen vertically" );
 });
 
 test("fitUiGroup leaves an already-fitting group exactly where the caller placed it", () => {
